@@ -1,9 +1,10 @@
 name: Keepalive
-# Supabase Free pausiert das Projekt nach 7 Tagen ohne Aktivität. Dieser Ping alle 2 Tage verhindert das.
-# Ruft nur public.keepalive() auf (gibt die Uhrzeit zurück, liest keine Daten).
+# Supabase Free pausiert das Projekt nach 7 Tagen ohne Aktivität. Täglicher Ping dagegen.
+# Ruft public.keepalive() auf: schreibt nur einen Zeitstempel in public.heartbeat, liest keine Daten.
+# Dazu ein Abruf des Auth-Dienstes. Bei Fehlern schickt GitHub eine Mail.
 on:
   schedule:
-    - cron: '17 5 */2 * *'
+    - cron: '17 5 * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,3 +20,4 @@ jobs:
           curl -sf -X POST "$SUPABASE_URL/rest/v1/rpc/keepalive" \
             -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
             -H "Content-Type: application/json" -d '{}'
+          curl -sf "$SUPABASE_URL/auth/v1/health" -H "apikey: $SUPABASE_ANON_KEY" > /dev/null

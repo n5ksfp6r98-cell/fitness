@@ -41,3 +41,18 @@ create or replace function public.keepalive() returns timestamptz
   language sql stable security invoker set search_path = '' as $$ select now() $$;
 revoke all on function public.keepalive() from public;
 grant execute on function public.keepalive() to anon, authenticated;
+
+-- 07.12.2026: Der reine Lese-Ping hat die Pause am ~01.12. nicht verhindert.
+-- Neu: keepalive() schreibt bei jedem Aufruf einen Zeitstempel (echte Datenbank-Aktivität).
+-- Die Tabelle enthält nur diese eine Zeile, keine persönlichen Daten; ohne Login kein direkter Zugriff.
+create table if not exists public.heartbeat (id int primary key, at timestamptz not null);
+alter table public.heartbeat enable row level security;
+revoke all on public.heartbeat from anon, authenticated;
+drop function if exists public.keepalive();
+create function public.keepalive() returns timestamptz
+  language sql volatile security definer set search_path = '' as $$
+  insert into public.heartbeat (id, at) values (1, now())
+    on conflict (id) do update set at = excluded.at
+  returning at $$;
+revoke all on function public.keepalive() from public;
+grant execute on function public.keepalive() to anon, authenticated;
